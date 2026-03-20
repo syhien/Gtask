@@ -1,0 +1,4 @@
+/* App display name */
+"CFBundleDisplayName" = "Gtask";
+"CFBundleName" = "Gtask";
+"NSHumanReadableCopyright" = "Copyright © 2026 syhien. All rights reserved.";
