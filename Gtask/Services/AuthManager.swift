@@ -218,10 +218,17 @@ class AuthManager: ObservableObject {
 
     // MARK: - Keychain Storage
 
+    private let sharedGroupID = "7FG9WH6PBP.com.syhien.Gtask"
+
+    private func sharedContainerURL() -> URL? {
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: sharedGroupID)
+    }
+
     private func saveCredentials() {
         guard let creds = credentials else { return }
         guard let data = try? JSONEncoder().encode(creds) else { return }
 
+        // 1. Save to Keychain
         deleteFromKeychain()
 
         let query: [String: Any] = [
@@ -229,23 +236,27 @@ class AuthManager: ObservableObject {
             kSecAttrService as String: Self.keychainService,
             kSecAttrAccount as String: Self.keychainAccount,
             kSecAttrAccessGroup as String: Self.keychainAccessGroup,
-            kSecUseDataProtectionKeychain as String: true,
             kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
         ]
         let status = SecItemAdd(query as CFDictionary, nil)
         if status != errSecSuccess {
             print("[Keychain] Save failed: \(status)")
         }
+
+        // 2. Save to Shared Container (Fallback for Widget)
+        if let sharedURL = sharedContainerURL() {
+            let fileURL = sharedURL.appendingPathComponent("shared_creds.json")
+            try? data.write(to: fileURL, options: .atomic)
+        }
     }
 
     private func loadCredentials() {
+        // 1. Try Keychain First
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: Self.keychainService,
             kSecAttrAccount as String: Self.keychainAccount,
             kSecAttrAccessGroup as String: Self.keychainAccessGroup,
-            kSecUseDataProtectionKeychain as String: true,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
@@ -257,6 +268,20 @@ class AuthManager: ObservableObject {
            let creds = try? JSONDecoder().decode(StoredCredentials.self, from: data) {
             self.credentials = creds
             self.isAuthenticated = true
+            return
+        }
+
+        // 2. Try Shared Container (Fallback)
+        if let sharedURL = sharedContainerURL() {
+            let fileURL = sharedURL.appendingPathComponent("shared_creds.json")
+            if let data = try? Data(contentsOf: fileURL),
+               let creds = try? JSONDecoder().decode(StoredCredentials.self, from: data) {
+                self.credentials = creds
+                self.isAuthenticated = true
+                
+                // Restore to Keychain for future
+                saveCredentials()
+            }
         }
     }
 
@@ -266,9 +291,14 @@ class AuthManager: ObservableObject {
             kSecAttrService as String: Self.keychainService,
             kSecAttrAccount as String: Self.keychainAccount,
             kSecAttrAccessGroup as String: Self.keychainAccessGroup,
-            kSecUseDataProtectionKeychain as String: true,
         ]
         SecItemDelete(query as CFDictionary)
+        
+        // Also delete from shared container
+        if let sharedURL = sharedContainerURL() {
+            let fileURL = sharedURL.appendingPathComponent("shared_creds.json")
+            try? FileManager.default.removeItem(at: fileURL)
+        }
     }
 
 }

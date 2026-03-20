@@ -16,13 +16,15 @@ enum WidgetKeychainHelper {
     // 必须与主应用 AuthManager.keychainAccessGroup 一致
     static let keychainAccessGroup = "7FG9WH6PBP.syhien.Gtask.shared"
 
+    static let sharedGroupID = "7FG9WH6PBP.com.syhien.Gtask"
+
     static func loadCredentials() -> StoredCreds? {
+        // 1. Try Keychain First
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
             kSecAttrAccount as String: keychainAccount,
             kSecAttrAccessGroup as String: keychainAccessGroup,
-            kSecUseDataProtectionKeychain as String: true,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
@@ -30,12 +32,22 @@ enum WidgetKeychainHelper {
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
 
-        guard status == errSecSuccess,
-              let data = result as? Data,
-              let creds = try? JSONDecoder().decode(StoredCreds.self, from: data) else {
-            return nil
+        if status == errSecSuccess,
+           let data = result as? Data,
+           let creds = try? JSONDecoder().decode(StoredCreds.self, from: data) {
+            return creds
         }
-        return creds
+
+        // 2. Try Shared Container (Fallback)
+        if let sharedURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: sharedGroupID) {
+            let fileURL = sharedURL.appendingPathComponent("shared_creds.json")
+            if let data = try? Data(contentsOf: fileURL),
+               let creds = try? JSONDecoder().decode(StoredCreds.self, from: data) {
+                return creds
+            }
+        }
+        
+        return nil
     }
 }
 
