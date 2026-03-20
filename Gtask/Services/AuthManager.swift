@@ -26,6 +26,8 @@ class AuthManager: ObservableObject {
 
     private static let keychainService = "com.syhien.Gtask"
     private static let keychainAccount = "google-oauth-credentials"
+    // Keychain Access Group 必须与 Widget 一致，格式: TeamID.自定义名
+    static let keychainAccessGroup = "7FG9WH6PBP.syhien.Gtask.shared"
 
     @Published var isAuthenticated = false
     @Published var isLoading = false
@@ -226,10 +228,15 @@ class AuthManager: ObservableObject {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: Self.keychainService,
             kSecAttrAccount as String: Self.keychainAccount,
+            kSecAttrAccessGroup as String: Self.keychainAccessGroup,
+            kSecUseDataProtectionKeychain as String: true,
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
         ]
-        SecItemAdd(query as CFDictionary, nil)
+        let status = SecItemAdd(query as CFDictionary, nil)
+        if status != errSecSuccess {
+            print("[Keychain] Save failed: \(status)")
+        }
     }
 
     private func loadCredentials() {
@@ -237,6 +244,8 @@ class AuthManager: ObservableObject {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: Self.keychainService,
             kSecAttrAccount as String: Self.keychainAccount,
+            kSecAttrAccessGroup as String: Self.keychainAccessGroup,
+            kSecUseDataProtectionKeychain as String: true,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
@@ -256,6 +265,8 @@ class AuthManager: ObservableObject {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: Self.keychainService,
             kSecAttrAccount as String: Self.keychainAccount,
+            kSecAttrAccessGroup as String: Self.keychainAccessGroup,
+            kSecUseDataProtectionKeychain as String: true,
         ]
         SecItemDelete(query as CFDictionary)
     }

@@ -13,12 +13,16 @@ import Security
 enum WidgetKeychainHelper {
     static let keychainService = "com.syhien.Gtask"
     static let keychainAccount = "google-oauth-credentials"
+    // 必须与主应用 AuthManager.keychainAccessGroup 一致
+    static let keychainAccessGroup = "7FG9WH6PBP.syhien.Gtask.shared"
 
     static func loadCredentials() -> StoredCreds? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
             kSecAttrAccount as String: keychainAccount,
+            kSecAttrAccessGroup as String: keychainAccessGroup,
+            kSecUseDataProtectionKeychain as String: true,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
